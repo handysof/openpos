@@ -1,0 +1,58 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in OpenPOS
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: A clear and concise description of what the bug is.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: Steps to reproduce the behavior (commands, API requests, or Go test snippet).
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: What you expected to happen and what happened instead.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: db-driver
+    attributes:
+      label: Database Driver
+      options:
+        - SQLite
+        - Postgres
+        - Both
+        - N/A
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, architecture, Go version, and OpenPOS edition/commit.
+      placeholder: "e.g., macOS arm64, Go 1.27.4, offline edition"
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs / Output
+      description: Paste any relevant logs or error output (automatically formatted as code).
+      render: shell

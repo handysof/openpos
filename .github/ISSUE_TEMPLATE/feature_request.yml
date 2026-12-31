@@ -1,0 +1,40 @@
+name: Feature Request / Task
+description: Propose a new feature, plugin interface, or implementation task
+title: "[Feat]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What should be built or changed?
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation / POS Use Case
+      description: Why is this needed? Does this belong in the generic core or as a plugin?
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Proposed Scope
+      description: Packages, endpoints, schema changes, or interfaces involved.
+      placeholder: |
+        - ...
+        - ...
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: How will we know this is done?
+      placeholder: |
+        - [ ] ...
+        - [ ] Tests pass on SQLite (and Postgres where applicable)
+    validations:
+      required: true
