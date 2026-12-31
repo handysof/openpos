@@ -1,0 +1,26 @@
+# Binaries
+/openpos
+/openpos-cloud
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Local SQLite databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Local config & secrets
+config.yaml
+*.license
+.env
+
+# OS & IDE
+.DS_Store
+.idea/
+.vscode/
