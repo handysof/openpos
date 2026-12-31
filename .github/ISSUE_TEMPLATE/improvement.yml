@@ -1,0 +1,37 @@
+name: Improvement
+description: Suggest a refactor, performance optimization, or ergonomics improvement
+title: "[Improvement]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What should be improved?
+    validations:
+      required: true
+
+  - type: textarea
+    id: current
+    attributes:
+      label: Current State / Problem
+      description: Describe the current limitation, bottleneck, or pain point.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Improvement
+      description: How should this be improved? Mention affected packages, SQL, or docs if known.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: How will we verify the improvement?
+      placeholder: |
+        - [ ] ...
+        - [ ] `go test ./...` passes
