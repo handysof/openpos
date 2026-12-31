@@ -50,6 +50,8 @@ Before opening or updating a PR:
 ## GitHub Issues & Pull Requests
 
 - **Small, vertical PRs.** Prefer focused PRs (~200–500 LOC) tied to a single issue.
+- **Branch naming:** Use `<type>/<issue_no>-<short-slug>` (e.g., `feat/1-money-quantity`, `fix/12-cash-rounding`, `refactor/18-tax-calc`, `chore/7-agents-md`, `docs/20-readme`).
+- **PR titles (Conventional Commits):** PRs are squash-merged into `main` and drive conventional-commit-based releases. Always use a Conventional Commit PR title: `<type>(<optional-scope>): <description>` (e.g., `feat(catalog): add item repository and service`, `fix(money): handle negative half-up rounding`, `chore: add GitHub templates`; append `!` for breaking changes).
 - **Creating issues:** Always follow the matching template in `.github/ISSUE_TEMPLATE/`:
   - Bug → `.github/ISSUE_TEMPLATE/bug_report.yml` (`[Bug]: ` prefix, `bug` label)
   - Feature / task → `.github/ISSUE_TEMPLATE/feature_request.yml` (`[Feat]: ` prefix, `enhancement` label)
