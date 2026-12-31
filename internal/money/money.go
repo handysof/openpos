@@ -19,30 +19,31 @@ var (
 )
 
 // Money represents an exact monetary amount in integer minor units (e.g. cents)
-// paired with an ISO-4217 currency code.
+// paired with a Currency value object.
 type Money struct {
 	Amount   int64
-	Currency string
+	Currency Currency
 }
 
-// New creates a Money value after validating and normalizing the currency code.
-func New(amount int64, currency string) (Money, error) {
-	code, err := normalizeCurrencyCode(currency)
+// New creates a Money value after validating and normalizing the Currency.
+func New(amount int64, cur Currency) (Money, error) {
+	norm, err := NewCurrency(cur.Code, cur.Decimals)
 	if err != nil {
 		return Money{}, err
 	}
-	return Money{Amount: amount, Currency: code}, nil
+	return Money{Amount: amount, Currency: norm}, nil
 }
 
 // Zero returns a zero Money value in the given currency.
-func Zero(currency string) (Money, error) {
-	return New(0, currency)
+func Zero(cur Currency) (Money, error) {
+	return New(0, cur)
 }
 
 // Parse parses a decimal string (e.g. "12.50", "-0.05", "100") into Money
 // for the given Currency without using floating-point arithmetic.
 func Parse(s string, cur Currency) (Money, error) {
-	if _, err := NewCurrency(cur.Code, cur.Decimals); err != nil {
+	norm, err := NewCurrency(cur.Code, cur.Decimals)
+	if err != nil {
 		return Money{}, err
 	}
 	if s == "" {
@@ -69,17 +70,17 @@ func Parse(s string, cur Currency) (Money, error) {
 	if intPart == "" && fracPart == "" {
 		return Money{}, fmt.Errorf("%w: %q", ErrInvalidAmount, s)
 	}
-	if hasDot && cur.Decimals == 0 {
-		return Money{}, fmt.Errorf("%w: currency %s does not allow decimal places", ErrInvalidAmount, cur.Code)
+	if hasDot && norm.Decimals == 0 {
+		return Money{}, fmt.Errorf("%w: currency %s does not allow decimal places", ErrInvalidAmount, norm.Code)
 	}
-	if len(fracPart) > cur.Decimals {
-		return Money{}, fmt.Errorf("%w: %q exceeds %d decimal places for %s", ErrInvalidAmount, s, cur.Decimals, cur.Code)
+	if len(fracPart) > norm.Decimals {
+		return Money{}, fmt.Errorf("%w: %q exceeds %d decimal places for %s", ErrInvalidAmount, s, norm.Decimals, norm.Code)
 	}
 	if !isAllDigits(intPart) || !isAllDigits(fracPart) {
 		return Money{}, fmt.Errorf("%w: non-digit characters in %q", ErrInvalidAmount, s)
 	}
 
-	paddedFrac := fracPart + strings.Repeat("0", cur.Decimals-len(fracPart))
+	paddedFrac := fracPart + strings.Repeat("0", norm.Decimals-len(fracPart))
 	digits := intPart + paddedFrac
 	if digits == "" {
 		digits = "0"
@@ -96,12 +97,12 @@ func Parse(s string, cur Currency) (Money, error) {
 		return Money{}, ErrOverflow
 	}
 
-	return New(val.Int64(), cur.Code)
+	return Money{Amount: val.Int64(), Currency: norm}, nil
 }
 
-// Format formats the monetary amount as a fixed-decimal string for cur (e.g. "12.50").
-func (m Money) Format(cur Currency) string {
-	if cur.Decimals <= 0 {
+// Format formats the monetary amount as a fixed-decimal string (e.g. "12.50").
+func (m Money) Format() string {
+	if m.Currency.Decimals <= 0 {
 		return strconv.FormatInt(m.Amount, 10)
 	}
 
@@ -114,7 +115,7 @@ func (m Money) Format(cur Currency) string {
 		mag = uint64(m.Amount)
 	}
 
-	factor := uint64(cur.MinorFactor())
+	factor := uint64(m.Currency.MinorFactor())
 	major := mag / factor
 	minor := mag % factor
 
@@ -125,16 +126,16 @@ func (m Money) Format(cur Currency) string {
 	b.WriteString(strconv.FormatUint(major, 10))
 	b.WriteByte('.')
 	minorStr := strconv.FormatUint(minor, 10)
-	for range cur.Decimals - len(minorStr) {
+	for range m.Currency.Decimals - len(minorStr) {
 		b.WriteByte('0')
 	}
 	b.WriteString(minorStr)
 	return b.String()
 }
 
-// String returns a compact debug representation ("<minor> <CUR>").
+// String returns a formatted representation with currency code (e.g. "12.50 USD").
 func (m Money) String() string {
-	return fmt.Sprintf("%d %s", m.Amount, m.Currency)
+	return fmt.Sprintf("%s %s", m.Format(), m.Currency.Code)
 }
 
 func (m Money) IsZero() bool     { return m.Amount == 0 }
@@ -158,8 +159,8 @@ func (m Money) Abs() (Money, error) {
 }
 
 func (m Money) checkSameCurrency(other Money) error {
-	if m.Currency == "" || other.Currency == "" || m.Currency != other.Currency {
-		return fmt.Errorf("%w: %q vs %q", ErrCurrencyMismatch, m.Currency, other.Currency)
+	if m.Currency.Code == "" || other.Currency.Code == "" || m.Currency != other.Currency {
+		return fmt.Errorf("%w: %q vs %q", ErrCurrencyMismatch, m.Currency.Code, other.Currency.Code)
 	}
 	return nil
 }

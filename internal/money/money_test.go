@@ -7,16 +7,19 @@ import (
 )
 
 func TestNewAndCurrencyValidation(t *testing.T) {
-	m, err := New(1250, "usd")
+	m, err := New(1250, Currency{Code: "usd", Decimals: 2})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if m.Currency != "USD" || m.Amount != 1250 {
-		t.Fatalf("got %+v, want {1250 USD}", m)
+	if m.Currency != MustCurrency("USD") || m.Amount != 1250 {
+		t.Fatalf("got %+v, want {1250 {USD 2}}", m)
+	}
+	if got := m.String(); got != "12.50 USD" {
+		t.Fatalf("String() = %q, want 12.50 USD", got)
 	}
 
 	for _, bad := range []string{"", "US", "USDD", "12$", "U5D"} {
-		if _, err := New(100, bad); !errors.Is(err, ErrInvalidCurrency) {
+		if _, err := New(100, Currency{Code: bad, Decimals: 2}); !errors.Is(err, ErrInvalidCurrency) {
 			t.Errorf("New(100, %q) error = %v, want ErrInvalidCurrency", bad, err)
 		}
 	}
@@ -76,10 +79,10 @@ func TestParseAndFormat(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Parse(%q) unexpected error: %v", tc.input, err)
 			}
-			if got.Amount != tc.wantAmt || got.Currency != tc.cur.Code {
-				t.Fatalf("Parse(%q) = %+v, want {%d %s}", tc.input, got, tc.wantAmt, tc.cur.Code)
+			if got.Amount != tc.wantAmt || got.Currency != tc.cur {
+				t.Fatalf("Parse(%q) = %+v, want {%d %+v}", tc.input, got, tc.wantAmt, tc.cur)
 			}
-			if fmtStr := got.Format(tc.cur); fmtStr != tc.wantFmt {
+			if fmtStr := got.Format(); fmtStr != tc.wantFmt {
 				t.Errorf("Format() = %q, want %q", fmtStr, tc.wantFmt)
 			}
 		})
@@ -88,16 +91,19 @@ func TestParseAndFormat(t *testing.T) {
 
 func TestFormatMinInt64(t *testing.T) {
 	usd := MustCurrency("USD")
-	m := Money{Amount: math.MinInt64, Currency: "USD"}
-	if got := m.Format(usd); got != "-92233720368547758.08" {
+	m := Money{Amount: math.MinInt64, Currency: usd}
+	if got := m.Format(); got != "-92233720368547758.08" {
 		t.Fatalf("Format(MinInt64) = %q, want -92233720368547758.08", got)
 	}
 }
 
 func TestArithmeticAndGuards(t *testing.T) {
-	a, _ := New(500, "USD")
-	b, _ := New(250, "USD")
-	eur, _ := New(250, "EUR")
+	usd := MustCurrency("USD")
+	eurCur := MustCurrency("EUR")
+
+	a, _ := New(500, usd)
+	b, _ := New(250, usd)
+	eur, _ := New(250, eurCur)
 
 	sum, err := a.Add(b)
 	if err != nil || sum.Amount != 750 {
@@ -123,10 +129,10 @@ func TestArithmeticAndGuards(t *testing.T) {
 	}
 
 	// Overflow guards
-	maxM := Money{Amount: math.MaxInt64, Currency: "USD"}
-	minM := Money{Amount: math.MinInt64, Currency: "USD"}
-	one := Money{Amount: 1, Currency: "USD"}
-	negOne := Money{Amount: -1, Currency: "USD"}
+	maxM := Money{Amount: math.MaxInt64, Currency: usd}
+	minM := Money{Amount: math.MinInt64, Currency: usd}
+	one := Money{Amount: 1, Currency: usd}
+	negOne := Money{Amount: -1, Currency: usd}
 
 	if _, err := maxM.Add(one); !errors.Is(err, ErrOverflow) {
 		t.Errorf("MaxInt64+1 error = %v, want ErrOverflow", err)
@@ -205,8 +211,11 @@ func TestRoundRatio(t *testing.T) {
 }
 
 func TestMulRatioAndCashRounding(t *testing.T) {
+	usd := MustCurrency("USD")
+	chf := MustCurrency("CHF")
+
 	// Intermediate overflow safety: (MaxInt64/2) * 4 / 8 should not overflow!
-	bigMoney := Money{Amount: math.MaxInt64 / 2, Currency: "USD"}
+	bigMoney := Money{Amount: math.MaxInt64 / 2, Currency: usd}
 	got, err := bigMoney.MulRatio(4, 8, RoundDown)
 	if err != nil {
 		t.Fatalf("MulRatio unexpected error: %v", err)
@@ -239,7 +248,7 @@ func TestMulRatioAndCashRounding(t *testing.T) {
 	}
 
 	for _, tc := range cashTests {
-		m := Money{Amount: tc.amount, Currency: "CHF"}
+		m := Money{Amount: tc.amount, Currency: chf}
 		rounded, err := m.RoundCash(tc.inc, tc.mode)
 		if err != nil {
 			t.Fatalf("RoundCash(%d, %d, %v) error: %v", tc.amount, tc.inc, tc.mode, err)
@@ -249,7 +258,7 @@ func TestMulRatioAndCashRounding(t *testing.T) {
 		}
 	}
 
-	m := Money{Amount: 100, Currency: "CHF"}
+	m := Money{Amount: 100, Currency: chf}
 	if _, err := m.RoundCash(0, RoundHalfUp); !errors.Is(err, ErrInvalidRounding) {
 		t.Errorf("RoundCash(0) error = %v, want ErrInvalidRounding", err)
 	}

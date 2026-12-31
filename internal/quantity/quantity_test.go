@@ -120,30 +120,33 @@ func TestArithmeticAndOverflow(t *testing.T) {
 }
 
 func TestMultiplyMoney(t *testing.T) {
+	usd := money.MustCurrency("USD")
+	jpy := money.MustCurrency("JPY")
+
 	tests := []struct {
 		name      string
 		qty       string
 		unitPrice int64
-		currency  string
+		currency  money.Currency
 		mode      money.RoundingMode
 		wantAmt   int64
 	}{
 		// 0.250 kg of cheese @ $12.00/kg = $3.00
-		{"exact weighed produce", "0.250", 1200, "USD", money.RoundHalfUp, 300},
+		{"exact weighed produce", "0.250", 1200, usd, money.RoundHalfUp, 300},
 		// 12.450 g of gold @ $85.00/g = $1058.25
-		{"jewelry weight", "12.450", 8500, "USD", money.RoundHalfUp, 105825},
+		{"jewelry weight", "12.450", 8500, usd, money.RoundHalfUp, 105825},
 		// 0.333 m @ $10.00/m = 333.0 cents
-		{"metre exact", "0.333", 1000, "USD", money.RoundHalfUp, 333},
+		{"metre exact", "0.333", 1000, usd, money.RoundHalfUp, 333},
 		// 0.125 kg @ $1.00/kg = 12.5 cents -> HalfUp = 13, HalfEven = 12
-		{"tie half_up", "0.125", 100, "USD", money.RoundHalfUp, 13},
-		{"tie half_even", "0.125", 100, "USD", money.RoundHalfEven, 12},
+		{"tie half_up", "0.125", 100, usd, money.RoundHalfUp, 13},
+		{"tie half_even", "0.125", 100, usd, money.RoundHalfEven, 12},
 		// 0.375 kg @ $1.00/kg = 37.5 cents -> HalfEven = 38
-		{"tie half_even odd", "0.375", 100, "USD", money.RoundHalfEven, 38},
+		{"tie half_even odd", "0.375", 100, usd, money.RoundHalfEven, 38},
 		// Return / negative qty: -0.125 @ $1.00 = -12.5 cents -> HalfUp = -13
-		{"negative tie half_up", "-0.125", 100, "USD", money.RoundHalfUp, -13},
-		{"negative tie half_even", "-0.125", 100, "USD", money.RoundHalfEven, -12},
+		{"negative tie half_up", "-0.125", 100, usd, money.RoundHalfUp, -13},
+		{"negative tie half_even", "-0.125", 100, usd, money.RoundHalfEven, -12},
 		// 0-decimal currency (JPY): 0.500 * 101 JPY = 50.5 -> 51
-		{"jpy tie half_up", "0.500", 101, "JPY", money.RoundHalfUp, 51},
+		{"jpy tie half_up", "0.500", 101, jpy, money.RoundHalfUp, 51},
 	}
 
 	for _, tc := range tests {
@@ -161,7 +164,7 @@ func TestMultiplyMoney(t *testing.T) {
 				t.Fatalf("MultiplyMoney error: %v", err)
 			}
 			if got.Amount != tc.wantAmt || got.Currency != tc.currency {
-				t.Errorf("MultiplyMoney = %+v, want {%d %s}", got, tc.wantAmt, tc.currency)
+				t.Errorf("MultiplyMoney = %+v, want {%d %+v}", got, tc.wantAmt, tc.currency)
 			}
 		})
 	}

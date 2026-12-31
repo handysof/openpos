@@ -23,6 +23,17 @@ func NewCurrency(code string, decimals int) (Currency, error) {
 	return Currency{Code: norm, Decimals: decimals}, nil
 }
 
+// Validate checks that c has a valid 3-letter ISO-4217 code and 0..3 decimals.
+func (c Currency) Validate() error {
+	_, err := NewCurrency(c.Code, c.Decimals)
+	return err
+}
+
+// String returns the ISO-4217 currency code.
+func (c Currency) String() string {
+	return c.Code
+}
+
 // MinorFactor returns 10^Decimals (1, 10, 100, or 1000).
 func (c Currency) MinorFactor() int64 {
 	factor := int64(1)
