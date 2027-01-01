@@ -1,0 +1,35 @@
+# OpenPOS configuration example.
+# Supports {{env:VAR_NAME}} and {{file:/path/to/secret}} placeholders.
+
+server:
+  addr: ":8080"
+  readTimeoutSeconds: 10
+  writeTimeoutSeconds: 30
+  shutdownTimeoutSeconds: 10
+
+logLevel: "info"
+defaultCurrency: "USD"
+
+# SQLite (default — offline single-store / LAN till)
+database:
+  driver: sqlite
+  sqlite:
+    path: "openpos.db"
+    pool:
+      maxOpenConns: 1
+      maxIdleConns: 1
+
+# Postgres (multi-branch / cloud — uncomment and remove the sqlite block above)
+# database:
+#   driver: postgres
+#   postgres:
+#     host: "{{env:OPENPOS_DB_HOST}}"
+#     port: 5432
+#     user: "{{env:OPENPOS_DB_USER}}"
+#     password: "{{file:/run/secrets/openpos_db_password}}"
+#     name: "openpos"
+#     sslMode: "require"
+#     pool:
+#       maxOpenConns: 25
+#       maxIdleConns: 5
+#       maxConnLifetimeSeconds: 300
