@@ -1,4 +1,4 @@
-package config_test
+package main
 
 import (
 	"os"
@@ -7,14 +7,12 @@ import (
 	"time"
 
 	"github.com/OpenNSW/core/database"
-
-	"github.com/handysof/openpos/internal/config"
 )
 
-func TestDefault(t *testing.T) {
-	cfg := config.Default()
+func TestDefaultConfig(t *testing.T) {
+	cfg := defaultConfig()
 	if err := cfg.Validate(); err != nil {
-		t.Fatalf("Default() should be valid, got: %v", err)
+		t.Fatalf("defaultConfig() should be valid, got: %v", err)
 	}
 	if cfg.Server.Addr != ":8080" {
 		t.Errorf("Server.Addr = %q, want :8080", cfg.Server.Addr)
@@ -25,24 +23,24 @@ func TestDefault(t *testing.T) {
 	if cfg.Database.SQLite == nil || cfg.Database.SQLite.Path != "openpos.db" {
 		t.Errorf("Database.SQLite = %+v, want path openpos.db", cfg.Database.SQLite)
 	}
-	if cfg.LogLevel != "info" {
-		t.Errorf("LogLevel = %q, want info", cfg.LogLevel)
+	if cfg.Logging.Level != "info" || cfg.Logging.Format != "text" {
+		t.Errorf("Logging = %+v, want info/text", cfg.Logging)
 	}
 	if cfg.DefaultCurrency != "USD" {
 		t.Errorf("DefaultCurrency = %q, want USD", cfg.DefaultCurrency)
 	}
 }
 
-func TestLoadAppliesDefaultsOnEmptyYAML(t *testing.T) {
+func TestLoadConfigAppliesDefaultsOnEmptyYAML(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
 	if err := os.WriteFile(path, []byte("{}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	cfg, err := config.Load(path)
+	cfg, err := loadConfig(path)
 	if err != nil {
-		t.Fatalf("Load() unexpected error: %v", err)
+		t.Fatalf("loadConfig() unexpected error: %v", err)
 	}
 	if cfg.Server.Addr != ":8080" {
 		t.Errorf("Server.Addr = %q, want :8080", cfg.Server.Addr)
@@ -58,7 +56,7 @@ func TestLoadAppliesDefaultsOnEmptyYAML(t *testing.T) {
 	}
 }
 
-func TestLoadExpandsEnvAndFileSecrets(t *testing.T) {
+func TestLoadConfigExpandsEnvAndFileSecrets(t *testing.T) {
 	dir := t.TempDir()
 	secretPath := filepath.Join(dir, "db_password")
 	if err := os.WriteFile(secretPath, []byte("s3cr3t-from-file\n"), 0o600); err != nil {
@@ -74,7 +72,9 @@ server:
   readTimeoutSeconds: 15
   writeTimeoutSeconds: 45
   shutdownTimeoutSeconds: 5
-logLevel: "DEBUG"
+logging:
+  level: "DEBUG"
+  format: "JSON"
 defaultCurrency: "{{env:TEST_OPENPOS_CURRENCY}}"
 database:
   driver: postgres
@@ -95,9 +95,9 @@ database:
 		t.Fatal(err)
 	}
 
-	cfg, err := config.Load(cfgPath)
+	cfg, err := loadConfig(cfgPath)
 	if err != nil {
-		t.Fatalf("Load() unexpected error: %v", err)
+		t.Fatalf("loadConfig() unexpected error: %v", err)
 	}
 
 	if cfg.Server.Addr != "127.0.0.1:9090" {
@@ -112,8 +112,8 @@ database:
 	if cfg.Server.ShutdownTimeout() != 5*time.Second {
 		t.Errorf("ShutdownTimeout = %v, want 5s", cfg.Server.ShutdownTimeout())
 	}
-	if cfg.LogLevel != "debug" {
-		t.Errorf("LogLevel = %q, want debug", cfg.LogLevel)
+	if cfg.Logging.Level != "debug" || cfg.Logging.Format != "json" {
+		t.Errorf("Logging = %+v, want debug/json", cfg.Logging)
 	}
 	if cfg.DefaultCurrency != "LKR" {
 		t.Errorf("DefaultCurrency = %q, want LKR", cfg.DefaultCurrency)
@@ -136,16 +136,16 @@ database:
 }
 
 func TestLoadExampleConfig(t *testing.T) {
-	cfg, err := config.Load(filepath.Join("..", "..", "config.example.yaml"))
+	cfg, err := loadConfig(filepath.Join("..", "..", "config.example.yaml"))
 	if err != nil {
-		t.Fatalf("Load(config.example.yaml) unexpected error: %v", err)
+		t.Fatalf("loadConfig(config.example.yaml) unexpected error: %v", err)
 	}
 	if cfg.Database.Driver != database.SQLite {
 		t.Errorf("example Database.Driver = %q, want sqlite", cfg.Database.Driver)
 	}
 }
 
-func TestLoadValidationErrors(t *testing.T) {
+func TestLoadConfigValidationErrors(t *testing.T) {
 	tests := []struct {
 		name string
 		yaml string
@@ -160,7 +160,11 @@ func TestLoadValidationErrors(t *testing.T) {
 		},
 		{
 			name: "invalid log level",
-			yaml: "logLevel: verbose\n",
+			yaml: "logging:\n  level: verbose\n",
+		},
+		{
+			name: "invalid log format",
+			yaml: "logging:\n  format: xml\n",
 		},
 		{
 			name: "invalid currency",
@@ -182,8 +186,8 @@ func TestLoadValidationErrors(t *testing.T) {
 			if err := os.WriteFile(path, []byte(tc.yaml), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := config.Load(path); err == nil {
-				t.Fatalf("Load() succeeded, want error for %s", tc.name)
+			if _, err := loadConfig(path); err == nil {
+				t.Fatalf("loadConfig() succeeded, want error for %s", tc.name)
 			}
 		})
 	}

@@ -1,4 +1,4 @@
-package config
+package main
 
 import (
 	"fmt"
@@ -8,6 +8,8 @@ import (
 	"github.com/OpenNSW/core/configyaml"
 	"github.com/OpenNSW/core/database"
 
+	"github.com/handysof/openpos/internal/db"
+	"github.com/handysof/openpos/internal/logging"
 	"github.com/handysof/openpos/internal/money"
 )
 
@@ -16,16 +18,14 @@ const (
 	defaultReadTimeoutSeconds     = 10
 	defaultWriteTimeoutSeconds    = 30
 	defaultShutdownTimeoutSeconds = 10
-	defaultSQLitePath             = "openpos.db"
-	defaultLogLevel               = "info"
 	defaultCurrency               = "USD"
 )
 
-// Config holds the application configuration for OpenPOS.
+// Config holds the top-level YAML configuration for cmd/openpos.
 type Config struct {
 	Server          ServerConfig    `yaml:"server"`
 	Database        database.Config `yaml:"database"`
-	LogLevel        string          `yaml:"logLevel"`
+	Logging         logging.Config  `yaml:"logging"`
 	DefaultCurrency string          `yaml:"defaultCurrency"`
 }
 
@@ -52,8 +52,8 @@ func (s ServerConfig) ShutdownTimeout() time.Duration {
 	return time.Duration(s.ShutdownTimeoutSeconds) * time.Second
 }
 
-// Default returns a valid Config using local SQLite and sensible defaults.
-func Default() Config {
+// defaultConfig returns a valid Config using local SQLite and sensible defaults.
+func defaultConfig() Config {
 	return Config{
 		Server: ServerConfig{
 			Addr:                   defaultServerAddr,
@@ -61,21 +61,16 @@ func Default() Config {
 			WriteTimeoutSeconds:    defaultWriteTimeoutSeconds,
 			ShutdownTimeoutSeconds: defaultShutdownTimeoutSeconds,
 		},
-		Database: database.Config{
-			Driver: database.SQLite,
-			SQLite: &database.SQLiteConfig{
-				Path: defaultSQLitePath,
-			},
-		},
-		LogLevel:        defaultLogLevel,
+		Database:        db.DefaultConfig(),
+		Logging:         logging.DefaultConfig(),
 		DefaultCurrency: defaultCurrency,
 	}
 }
 
-// Load reads a YAML configuration file, expands {{env:...}} and {{file:...}}
-// placeholders via configyaml.LoadAndExpand, applies defaults to omitted
-// fields, and validates the resulting Config.
-func Load(path string) (Config, error) {
+// loadConfig reads a YAML configuration file, expands {{env:...}} and
+// {{file:...}} placeholders via configyaml.LoadAndExpand, applies defaults to
+// omitted fields, and validates the resulting Config.
+func loadConfig(path string) (Config, error) {
 	var cfg Config
 	if err := configyaml.LoadAndExpand(path, &cfg); err != nil {
 		return Config{}, fmt.Errorf("config: load %q: %w", path, err)
@@ -100,20 +95,8 @@ func (c *Config) applyDefaults() {
 	if c.Server.ShutdownTimeoutSeconds == 0 {
 		c.Server.ShutdownTimeoutSeconds = defaultShutdownTimeoutSeconds
 	}
-	if c.Database.Driver == "" {
-		c.Database.Driver = database.SQLite
-		if c.Database.SQLite == nil {
-			c.Database.SQLite = &database.SQLiteConfig{Path: defaultSQLitePath}
-		}
-	}
-	if c.Database.Driver == database.SQLite && c.Database.SQLite != nil && c.Database.SQLite.Path == "" {
-		c.Database.SQLite.Path = defaultSQLitePath
-	}
-	if c.LogLevel == "" {
-		c.LogLevel = defaultLogLevel
-	} else {
-		c.LogLevel = strings.ToLower(strings.TrimSpace(c.LogLevel))
-	}
+	db.ApplyDefaults(&c.Database)
+	c.Logging.ApplyDefaults()
 	if c.DefaultCurrency == "" {
 		c.DefaultCurrency = defaultCurrency
 	} else {
@@ -136,19 +119,11 @@ func (c Config) Validate() error {
 		return fmt.Errorf("server.shutdownTimeoutSeconds must be non-negative")
 	}
 
-	switch c.Database.Driver {
-	case database.SQLite, database.Postgres:
-	default:
-		return fmt.Errorf("unsupported database driver %q (expected %q or %q)", c.Database.Driver, database.SQLite, database.Postgres)
+	if err := db.ValidateConfig(c.Database); err != nil {
+		return err
 	}
-	if err := c.Database.Validate(); err != nil {
-		return fmt.Errorf("database: %w", err)
-	}
-
-	switch c.LogLevel {
-	case "debug", "info", "warn", "error":
-	default:
-		return fmt.Errorf("invalid logLevel %q (expected debug, info, warn, or error)", c.LogLevel)
+	if err := c.Logging.Validate(); err != nil {
+		return err
 	}
 
 	if _, err := money.NewCurrency(c.DefaultCurrency, 2); err != nil {
