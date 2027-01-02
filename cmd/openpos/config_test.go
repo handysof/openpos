@@ -145,6 +145,110 @@ func TestLoadExampleConfig(t *testing.T) {
 	}
 }
 
+func TestResolveAndLoadConfigPrecedence(t *testing.T) {
+	// 1. Falls back to defaults when no flag, env var, or ./config.yaml exists.
+	t.Run("fallback to defaults", func(t *testing.T) {
+		t.Chdir(t.TempDir())
+		t.Setenv(envConfigPath, "")
+
+		cfg, path, err := resolveAndLoadConfig("")
+		if err != nil {
+			t.Fatalf("resolveAndLoadConfig() unexpected error: %v", err)
+		}
+		if path != "" {
+			t.Errorf("resolved path = %q, want empty", path)
+		}
+		if cfg.Server.Addr != ":8080" || cfg.DefaultCurrency != "USD" {
+			t.Errorf("unexpected default cfg: %+v", cfg)
+		}
+	})
+
+	// 2. Loads ./config.yaml automatically when present in working directory.
+	t.Run("default config.yaml in cwd", func(t *testing.T) {
+		dir := t.TempDir()
+		t.Chdir(dir)
+		t.Setenv(envConfigPath, "")
+
+		if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("server:\n  addr: \":9100\"\ndefaultCurrency: \"EUR\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		cfg, path, err := resolveAndLoadConfig("")
+		if err != nil {
+			t.Fatalf("resolveAndLoadConfig() unexpected error: %v", err)
+		}
+		if path != "config.yaml" {
+			t.Errorf("resolved path = %q, want config.yaml", path)
+		}
+		if cfg.Server.Addr != ":9100" || cfg.DefaultCurrency != "EUR" {
+			t.Errorf("cfg = %+v, want :9100 / EUR", cfg)
+		}
+	})
+
+	// 3. OPENPOS_CONFIG env var overrides ./config.yaml.
+	t.Run("OPENPOS_CONFIG overrides cwd config.yaml", func(t *testing.T) {
+		dir := t.TempDir()
+		t.Chdir(dir)
+
+		if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("server:\n  addr: \":9100\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		envFile := filepath.Join(dir, "env-config.yaml")
+		if err := os.WriteFile(envFile, []byte("server:\n  addr: \":9200\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv(envConfigPath, envFile)
+
+		cfg, path, err := resolveAndLoadConfig("")
+		if err != nil {
+			t.Fatalf("resolveAndLoadConfig() unexpected error: %v", err)
+		}
+		if path != envFile {
+			t.Errorf("resolved path = %q, want %q", path, envFile)
+		}
+		if cfg.Server.Addr != ":9200" {
+			t.Errorf("Server.Addr = %q, want :9200", cfg.Server.Addr)
+		}
+	})
+
+	// 4. Explicit -config flag overrides OPENPOS_CONFIG and ./config.yaml.
+	t.Run("flag overrides OPENPOS_CONFIG", func(t *testing.T) {
+		dir := t.TempDir()
+		t.Chdir(dir)
+
+		envFile := filepath.Join(dir, "env-config.yaml")
+		flagFile := filepath.Join(dir, "flag-config.yaml")
+		if err := os.WriteFile(envFile, []byte("server:\n  addr: \":9200\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(flagFile, []byte("server:\n  addr: \":9300\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv(envConfigPath, envFile)
+
+		cfg, path, err := resolveAndLoadConfig(flagFile)
+		if err != nil {
+			t.Fatalf("resolveAndLoadConfig() unexpected error: %v", err)
+		}
+		if path != flagFile {
+			t.Errorf("resolved path = %q, want %q", path, flagFile)
+		}
+		if cfg.Server.Addr != ":9300" {
+			t.Errorf("Server.Addr = %q, want :9300", cfg.Server.Addr)
+		}
+	})
+
+	// 5. Missing file set via OPENPOS_CONFIG returns an error instead of falling back.
+	t.Run("missing OPENPOS_CONFIG returns error", func(t *testing.T) {
+		t.Chdir(t.TempDir())
+		t.Setenv(envConfigPath, filepath.Join(t.TempDir(), "does-not-exist.yaml"))
+
+		if _, _, err := resolveAndLoadConfig(""); err == nil {
+			t.Fatal("expected error for missing OPENPOS_CONFIG file, got nil")
+		}
+	})
+}
+
 func TestLoadConfigValidationErrors(t *testing.T) {
 	tests := []struct {
 		name string

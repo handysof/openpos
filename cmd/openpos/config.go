@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -14,6 +15,8 @@ import (
 )
 
 const (
+	envConfigPath                 = "OPENPOS_CONFIG"
+	defaultConfigFile             = "config.yaml"
 	defaultServerAddr             = ":8080"
 	defaultReadTimeoutSeconds     = 10
 	defaultWriteTimeoutSeconds    = 30
@@ -65,6 +68,35 @@ func defaultConfig() Config {
 		Logging:         logging.DefaultConfig(),
 		DefaultCurrency: defaultCurrency,
 	}
+}
+
+// resolveAndLoadConfig loads configuration using the following precedence:
+//  1. flagPath (from -config) — must exist.
+//  2. OPENPOS_CONFIG environment variable — must exist.
+//  3. ./config.yaml in the current working directory — loaded if present;
+//     otherwise falls back to defaultConfig().
+//
+// It returns the loaded Config and the path used (empty when defaults were used).
+func resolveAndLoadConfig(flagPath string) (Config, string, error) {
+	if path := strings.TrimSpace(flagPath); path != "" {
+		cfg, err := loadConfig(path)
+		return cfg, path, err
+	}
+
+	if path := strings.TrimSpace(os.Getenv(envConfigPath)); path != "" {
+		cfg, err := loadConfig(path)
+		return cfg, path, err
+	}
+
+	if _, err := os.Stat(defaultConfigFile); err != nil {
+		if os.IsNotExist(err) {
+			return defaultConfig(), "", nil
+		}
+		return Config{}, "", fmt.Errorf("config: stat %q: %w", defaultConfigFile, err)
+	}
+
+	cfg, err := loadConfig(defaultConfigFile)
+	return cfg, defaultConfigFile, err
 }
 
 // loadConfig reads a YAML configuration file, expands {{env:...}} and

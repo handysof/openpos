@@ -33,22 +33,14 @@ func main() {
 
 func run(args []string) error {
 	fs := flag.NewFlagSet("openpos", flag.ContinueOnError)
-	configPath := fs.String("config", "", "path to YAML configuration file (defaults to local SQLite config)")
+	configPath := fs.String("config", "", "path to YAML configuration file (defaults to $OPENPOS_CONFIG or ./config.yaml)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 
-	var (
-		cfg Config
-		err error
-	)
-	if *configPath != "" {
-		cfg, err = loadConfig(*configPath)
-		if err != nil {
-			return err
-		}
-	} else {
-		cfg = defaultConfig()
+	cfg, resolvedConfigPath, err := resolveAndLoadConfig(*configPath)
+	if err != nil {
+		return err
 	}
 
 	if _, err := logging.Configure(cfg.Logging); err != nil {
@@ -84,8 +76,13 @@ func run(args []string) error {
 
 	errCh := make(chan error, 1)
 	go func() {
+		configSource := resolvedConfigPath
+		if configSource == "" {
+			configSource = "defaults"
+		}
 		slog.Info("openpos HTTP server listening",
 			"addr", cfg.Server.Addr,
+			"config", configSource,
 			"driver", cfg.Database.Driver,
 			"tenant_id", defaultActor.TenantID,
 			"store_id", defaultActor.StoreID,
