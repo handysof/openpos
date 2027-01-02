@@ -36,10 +36,8 @@ var sqlitePragmas = []string{
 // When using SQLite, it ensures single-connection safety for in-memory or
 // default pools and applies WAL, foreign_keys, and busy_timeout pragmas.
 func Open(ctx context.Context, cfg database.Config) (*sql.DB, error) {
-	switch cfg.Driver {
-	case database.SQLite, database.Postgres:
-	default:
-		return nil, fmt.Errorf("db: unsupported driver %q (expected %q or %q)", cfg.Driver, database.SQLite, database.Postgres)
+	if err := ValidateConfig(cfg); err != nil {
+		return nil, err
 	}
 
 	sqlDB, err := database.New(ctx, cfg)

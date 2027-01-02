@@ -7,7 +7,9 @@ server:
   writeTimeoutSeconds: 30
   shutdownTimeoutSeconds: 10
 
-logLevel: "info"
+logging:
+  level: "info"   # debug, info, warn, error
+  format: "text"  # text, json
 defaultCurrency: "USD"
 
 # SQLite (default — offline single-store / LAN till)
